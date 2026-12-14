@@ -1,6 +1,6 @@
 {
   "package": "com.notregedit.musiccontroller",
-  "version": "0.1.0+1",
+  "version": "0.1.1+1",
   "name": "Music Controller",
   "icon": "res/app_icon.svg",
   "permissions": ["network"],
