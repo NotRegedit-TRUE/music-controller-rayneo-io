@@ -29,7 +29,7 @@ on the paired iO glasses. For live development with a connected Host, run `npm r
 ## Build and install the Android companion
 
 Open `android-companion/` in Android Studio with Android SDK Platform 35 installed. To build
-   from a terminal, install Gradle 8.11.1, then run these commands from `android-companion/`:
+from a terminal, install Gradle 8.11.1, then run these commands from `android-companion/`:
 
 ```sh
 gradle wrapper --gradle-version 8.11.1
