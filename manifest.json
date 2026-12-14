@@ -3,6 +3,8 @@
   "version": "0.1.0+1",
   "name": "Music Controller",
   "icon": "res/app_icon.svg",
+  "permissions": ["network"],
+  "networkHosts": ["127.0.0.1"],
   "scenes": {
     "glasses": "always"
   }
