@@ -43,6 +43,11 @@ Install the companion on the Android phone running RayNeo AI App.
 
 1. In the companion, enable **Notification Access** and start music in a player.
 2. Enter the displayed six-digit code in the glasses app and select **Connect**.
+3. On first connection, click the temple touchpad to dismiss the gesture guide.
+4. Slide forward for the next track, slide back for the previous track, and click to play or pause.
+5. Long-press the touchpad to start one voice-recognition session, then say a command such as
+   **"Next"**, **"Previous"**, **"Pause"**, or **"Volume up"**. Voice input is not always on;
+   microphone permission is required, and recognition starts only after a long press.
 
 See [`android-companion/README.md`](android-companion/README.md) for companion setup details.
 The Android companion requires Android 8.0 (API 26) or later. This integration is Android-only;
