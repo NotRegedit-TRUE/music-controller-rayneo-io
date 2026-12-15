@@ -1,13 +1,17 @@
 import {
   Button,
   Column,
+  Image,
   Row,
   Space,
+  Stack,
   Text,
   TextField,
   TcpSocket,
   UIScene,
   state,
+  type DesignTokenOverrides,
+  type State,
   type UI,
 } from 'rapp'
 
@@ -22,8 +26,7 @@ interface BridgeMessage {
 }
 
 const colors = {
-  background: 0x080d18,
-  surface: 0x111c2c,
+  black: 0x000000,
   text: 0xf3f6fc,
   muted: 0x9ba9bd,
   accent: 0x87f0c2,
@@ -41,6 +44,10 @@ export class MusicControllerScene extends UIScene {
   private readonly playLabel = state('Play')
   private readonly connected = state(false)
   private readonly busy = state(false)
+  private readonly pairingOpacity = state(1)
+  private readonly playerOpacity = state(0)
+  private readonly pairingDisabled = state(false)
+  private readonly playerDisabled = state(true)
 
   private socket: TcpSocket | undefined
   private readonly unsubscribers: Array<() => void> = []
@@ -48,118 +55,225 @@ export class MusicControllerScene extends UIScene {
   private decoder = new TextDecoder()
   private incoming = ''
 
+  protected override designToken(): DesignTokenOverrides {
+    return {
+      colors: {
+        backgroundColor: colors.black,
+        surfaceColor: colors.black,
+        raisedSurfaceColor: colors.black,
+        sunkenSurfaceColor: colors.black,
+        focusColor: colors.accent,
+        focusContainerColor: colors.black,
+      },
+      components: {
+        button: {
+          primary: {
+            containerColor: colors.black,
+            focusedContainerColor: colors.black,
+            disabledContainerColor: colors.black,
+            contentColor: colors.accent,
+          },
+          secondary: {
+            containerColor: colors.black,
+            focusedContainerColor: colors.black,
+            disabledContainerColor: colors.black,
+            contentColor: colors.text,
+          },
+          quiet: {
+            containerColor: colors.black,
+            focusedContainerColor: colors.black,
+            disabledContainerColor: colors.black,
+            contentColor: colors.text,
+          },
+        },
+        textField: {
+          containerColor: colors.black,
+          focusedContainerColor: colors.black,
+          disabledContainerColor: colors.black,
+          contentColor: colors.text,
+          placeholderColor: colors.muted,
+          cursorColor: colors.accent,
+        },
+      },
+    }
+  }
+
   protected override onCreate(): void {
     this.container.registerSceneCleanup(() => this.disconnect())
   }
 
   protected override buildContent(): UI {
     this.setFocusWrapEnabled(true)
-    return Column({ align: 'center', justify: 'center' }, [
-      Text({ gravity: 'center', str: 'MUSIC CONTROLLER' }).style({
-        width: 440,
-        height: 28,
-        fontSize: 16,
-        textColor: colors.accent,
-      }),
-      Space(12),
+    return Stack({ gravity: 'center' }, [
       Column({ align: 'center', justify: 'center' }, [
-        Text({ gravity: 'center', str: this.trackTitle, maxLines: 2 }).style({
-          width: 380,
-          height: 54,
-          fontSize: 26,
-          textColor: colors.text,
-        }),
-        Space(5),
-        Text({ gravity: 'center', str: this.artist, maxLines: 1 }).style({
-          width: 380,
-          height: 22,
-          fontSize: 15,
-          textColor: colors.muted,
-        }),
-        Text({ gravity: 'center', str: this.appName, maxLines: 1 }).style({
-          width: 380,
-          height: 18,
-          fontSize: 12,
+        Text({ gravity: 'center', str: 'MUSIC CONTROLLER' }).style({
+          width: 520,
+          height: 28,
+          fontSize: 20,
           textColor: colors.accent,
         }),
-      ]).style({
-        width: 440,
-        height: 116,
-        padding: 14,
-        background: colors.surface,
-        borderRadius: 20,
-      }),
-      Space(10),
-      Row({ align: 'center', justify: 'center' }, [
-        Button({ label: 'Previous', disabled: !this.connected || this.busy })
-          .design({ kind: 'secondary' })
-          .style({ width: 112, height: 42, borderRadius: 14 })
-          .onClick(() => this.runAction(() => this.sendCommand('previous'))),
-        Space(12),
-        Button({
-          label: this.playLabel,
-          disabled: !this.connected || this.busy,
-        }).design({ kind: 'primary' })
-          .style({ width: 112, height: 42, borderRadius: 14 })
-          .onClick(() => this.runAction(() => this.sendCommand('toggle'))),
-        Space(12),
-        Button({ label: 'Next', disabled: !this.connected || this.busy })
-          .design({ kind: 'secondary' })
-          .style({ width: 112, height: 42, borderRadius: 14 })
-          .onClick(() => this.runAction(() => this.sendCommand('next'))),
-      ]),
-      Space(7),
-      Row({ align: 'center', justify: 'center' }, [
-        Button({ label: 'Volume -', disabled: !this.connected || this.busy })
-          .design({ kind: 'quiet' })
-          .style({ width: 132, height: 36, borderRadius: 12 })
-          .onClick(() => this.runAction(() => this.sendCommand('volumeDown'))),
-        Space(12),
-        Button({ label: 'Volume +', disabled: !this.connected || this.busy })
-          .design({ kind: 'quiet' })
-          .style({ width: 132, height: 36, borderRadius: 12 })
-          .onClick(() => this.runAction(() => this.sendCommand('volumeUp'))),
-      ]),
-      Space(7),
-      Row({ align: 'center', justify: 'center' }, [
-        TextField({
-          bind: this.pairingPin,
-          placeholder: '6-digit phone code',
-          maxLength: 6,
-          keyboardType: 'number',
-        }).style({ width: 200, height: 38 }),
         Space(10),
-        Button({ label: 'Connect', disabled: this.busy })
-          .design({ kind: 'secondary' })
-          .style({ width: 112, height: 38, borderRadius: 12 })
-          .onClick(() => this.runAction(() => this.connectToCompanion())),
-      ]),
-      Space(6),
-      Text({ gravity: 'center', str: this.status, maxLines: 2 }).style({
-        width: 440,
-        height: 34,
-        fontSize: 12,
-        textColor: colors.muted,
+        Stack({ gravity: 'center' }, [
+          Image({ res: '@control-frame.svg' }).style({ width: 210, height: 42 }),
+          TextField({
+            bind: this.pairingPin,
+            placeholder: '6-digit phone code',
+            maxLength: 6,
+            keyboardType: 'number',
+          }).style({
+            width: 206,
+            height: 38,
+            disabled: this.pairingDisabled,
+            textColor: colors.text,
+            placeholderColor: colors.muted,
+          }),
+        ]).style({ width: 210, height: 42, background: colors.black }),
+        Space(8),
+        outlinedButton({
+          label: 'Connect',
+          width: 132,
+          height: 42,
+          disabled: this.pairingDisabled,
+          primary: true,
+          onClick: () => this.runAction(() => this.connectToCompanion()),
+        }),
+        Space(8),
+        Text({ gravity: 'center', str: this.status, maxLines: 2 }).style({
+          width: 520,
+          height: 34,
+          fontSize: 13,
+          textColor: colors.muted,
+        }),
+      ]).style({
+        width: 540,
+        height: 220,
+        padding: 8,
+        background: colors.black,
+        opacity: this.pairingOpacity,
       }),
-    ]).style({
-      width: 500,
-      height: 370,
-      padding: 14,
-      background: colors.background,
-      borderRadius: 24,
-    })
+      Column({ align: 'center', justify: 'center' }, [
+        Text({ gravity: 'center', str: 'MUSIC CONTROLLER' }).style({
+          width: 520,
+          height: 24,
+          fontSize: 17,
+          textColor: colors.accent,
+        }),
+        Space(4),
+        Stack({ gravity: 'center' }, [
+          Image({ res: '@now-playing-frame.svg' }).style({ width: 520, height: 74 }),
+          Column({ align: 'center', justify: 'center' }, [
+            Text({ gravity: 'center', str: this.trackTitle, maxLines: 1 }).style({
+              width: 500,
+              height: 27,
+              fontSize: 21,
+              textColor: colors.text,
+            }),
+            Text({ gravity: 'center', str: this.artist, maxLines: 1 }).style({
+              width: 500,
+              height: 20,
+              fontSize: 15,
+              textColor: colors.muted,
+            }),
+            Text({ gravity: 'center', str: this.appName, maxLines: 1 }).style({
+              width: 500,
+              height: 17,
+              fontSize: 12,
+              textColor: colors.accent,
+            }),
+          ]).style({ width: 512, height: 68, background: colors.black }),
+        ]).style({ width: 520, height: 74, background: colors.black }),
+        Space(6),
+        Row({ align: 'center', justify: 'center' }, [
+          outlinedButton({
+            label: 'Previous',
+            width: 130,
+            height: 36,
+            disabled: this.playerDisabled,
+            onClick: () => this.runAction(() => this.sendCommand('previous')),
+          }),
+          Space(12),
+          outlinedButton({
+            label: this.playLabel,
+            width: 130,
+            height: 36,
+            disabled: this.playerDisabled,
+            primary: true,
+            onClick: () => this.runAction(() => this.sendCommand('toggle')),
+          }),
+          Space(12),
+          outlinedButton({
+            label: 'Next',
+            width: 130,
+            height: 36,
+            disabled: this.playerDisabled,
+            onClick: () => this.runAction(() => this.sendCommand('next')),
+          }),
+        ]),
+        Space(4),
+        Row({ align: 'center', justify: 'center' }, [
+          outlinedButton({
+            label: 'Volume -',
+            width: 130,
+            height: 32,
+            disabled: this.playerDisabled,
+            onClick: () => this.runAction(() => this.sendCommand('volumeDown')),
+          }),
+          Space(12),
+          outlinedButton({
+            label: 'Volume +',
+            width: 130,
+            height: 32,
+            disabled: this.playerDisabled,
+            onClick: () => this.runAction(() => this.sendCommand('volumeUp')),
+          }),
+          Space(16),
+          outlinedButton({
+            label: 'Disconnect',
+            width: 130,
+            height: 32,
+            disabled: this.playerDisabled,
+            onClick: async () => this.disconnectFromCompanion(),
+          }),
+        ]),
+      ]).style({
+        width: 540,
+        height: 220,
+        padding: 4,
+        background: colors.black,
+        opacity: this.playerOpacity,
+      }),
+    ]).style({ width: 540, height: 220, background: colors.black })
+  }
+
+  private syncViewBindings(): void {
+    const connected = this.connected.get()
+    const busy = this.busy.get()
+    this.pairingOpacity.set(connected ? 0 : 1)
+    this.playerOpacity.set(connected ? 1 : 0)
+    this.pairingDisabled.set(connected || busy)
+    this.playerDisabled.set(!connected || busy)
+  }
+
+  private setConnected(connected: boolean): void {
+    this.connected.set(connected)
+    this.syncViewBindings()
+  }
+
+  private setBusy(busy: boolean): void {
+    this.busy.set(busy)
+    this.syncViewBindings()
   }
 
   private async runAction(action: () => Promise<void>): Promise<void> {
     if (this.busy.get()) return
-    this.busy.set(true)
+    this.setBusy(true)
     try {
       await action()
     } catch (error) {
       if (!this.connected.get()) this.disconnect()
       this.showFailure(error)
     } finally {
-      this.busy.set(false)
+      this.setBusy(false)
     }
   }
 
@@ -180,7 +294,7 @@ export class MusicControllerScene extends UIScene {
       socket.onError(error => this.showFailure(error)),
       socket.onClose(() => {
         const wasConnected = this.connected.get()
-        this.connected.set(false)
+        this.setConnected(false)
         this.stopPolling()
         if (wasConnected) this.status.set('Companion connection closed')
       }),
@@ -243,11 +357,11 @@ export class MusicControllerScene extends UIScene {
 
     if (message.type === 'auth') {
       if (!message.ok) {
-        this.connected.set(false)
+        this.setConnected(false)
         this.status.set(message.error ?? 'Pairing code rejected')
         return
       }
-      this.connected.set(true)
+      this.setConnected(true)
       this.status.set('Connected to Android media controls')
       this.startPolling()
       void this.requestState().catch(error => this.showFailure(error))
@@ -293,7 +407,7 @@ export class MusicControllerScene extends UIScene {
     for (const unsubscribe of this.unsubscribers.splice(0)) unsubscribe()
     const socket = this.socket
     this.socket = undefined
-    this.connected.set(false)
+    this.setConnected(false)
     if (socket) {
       void socket.close().catch(error => console.error('Could not close media bridge:', error))
     }
@@ -304,4 +418,33 @@ export class MusicControllerScene extends UIScene {
     console.error('Android media bridge failed:', error)
     this.status.set(`Bridge error: ${message}`)
   }
+
+  private disconnectFromCompanion(): void {
+    this.disconnect()
+    this.status.set('Disconnected. Enter the phone code to connect again.')
+  }
+}
+
+function outlinedButton(options: {
+  label: string | State<string>
+  width: number
+  height: number
+  disabled: State<boolean>
+  primary?: boolean
+  onClick: () => void | Promise<void>
+}): UI {
+  const { label, width, height, disabled, primary, onClick } = options
+  return Stack({ gravity: 'center' }, [
+    Image({ res: '@control-frame.svg' }).style({ width, height }),
+    Button({ label, disabled }).design({ kind: primary ? 'primary' : 'quiet' })
+      .style({
+        width: width - 4,
+        height: height - 4,
+        background: colors.black,
+        borderRadius: 8,
+      })
+      .onClick(() => {
+        void onClick()
+      }),
+  ]).style({ width, height, background: colors.black })
 }
